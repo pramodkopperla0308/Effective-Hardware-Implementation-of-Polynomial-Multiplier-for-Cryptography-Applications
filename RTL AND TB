@@ -1,0 +1,109 @@
+module multiplication #(parameter N=5) (
+    input [(N*11+10):0] a,
+    input [(N*2+1):0] b,
+    output reg [(N*11+10):0] c,
+    input clk,
+    input reset
+);
+
+integer i, j;
+reg [(N*11+10):0] p;
+reg [(N*2+1):0] q;
+reg r, temp;
+reg [$clog2(N):0] count;
+reg carry, cout;
+reg [10:0] comp;
+
+always @(posedge clk) begin
+    r = 0;
+    if (reset) begin
+        count = 0;
+        p = a;
+        q = b;
+        c = 0;
+        temp = 0;
+        r = 1;
+    end
+    else begin
+        p = {p[(N*11-1):(N*11-11)], p[(N*11-12):0], p[(N*11+10):(N*11)]};
+        if (count != (N+1))
+            r = 1;
+        else
+            r = 0;
+    end
+end
+
+always @(posedge clk) begin
+    if (r == 1) begin
+        if (q[(2*count)+1] ^ (p[11*count] & q[2*count]) != ~p[11*count]) begin
+            // Addition logic
+            for (i = 0; i < (11*N+11); i = i + 11) begin
+                carry = 0;
+                for (j = 0; j < 11; j = j + 1) begin
+                    {cout, c[i+j]} = c[i+j] + p[i+j] + carry;
+                    carry = cout;
+                end
+            end
+        end
+        else begin
+            // Subtraction logic
+            for (i = 0; i < (11*N+11); i = i + 11) begin
+                carry = 1;
+                for (j = 0; j < 11; j = j + 1) begin
+                    {cout, c[i+j]} = c[i+j] - p[i+j] - carry;
+                    carry = cout;
+                end
+            end
+        end
+        count = count + 1;
+    end
+end
+
+endmodule
+
+`timescale 1ns / 1ps
+
+module tb;
+parameter N = 16;
+
+reg [(N*11+10):0] a;
+reg [(N*2+1):0] b;
+wire [(N*11+10):0] c;
+reg clk = 0;
+reg reset = 0;
+
+// Instantiate the DUT
+multiplication #(.N(N)) dut (
+    .a(a),
+    .b(b),
+    .c(c),
+    .clk(clk),
+    .reset(reset)
+);
+
+// Toggle clock
+always #5 clk = ~clk;
+
+// Initial stimulus
+initial begin
+    // Set inputs
+    a = {11'd8, -11'd5, -11'd3, 11'd8, -11'd4, 11'd9, 11'd5, -11'd3, -11'd2, 11'd1, -11'd11, 11'd4, 11'd7, -11'd3, -11'd2, 11'd4, -11'd2};
+    b = {2'b01, 2'b01, 2'b01, 2'b01, 2'b01, 2'b01, 2'b11, 2'b11, 2'b11, 2'b11, 2'b01, 2'b01, 2'b11, 2'b11, 2'b01, 2'b11, 2'b01};
+
+    // Reset
+    reset = 1;
+    #10 reset = 0;
+
+    // Wait for some time
+    #200;
+
+    // Display results
+    $display("a(x) Polynomial is      %dx^16  %dx^15   %dx^14     %dx^13  %dx^12  %dx^11  %dx^10  %dx^9  %dx^8  %dx^7  %dx^6   %dx^5   %dx^4       %dx^3      %dx^2        %dx      %d    ", $signed(a[186:176]), $signed(a[175:165]), $signed(a[164:154]), $signed(a[153:143]), $signed(a[142:132]), $signed(a[131:121]), $signed(a[120:110]), $signed(a[109:99]), $signed(a[98:88]), $signed(a[87:77]), $signed(a[76:66]), $signed(a[65:55]), $signed(a[54:44]), $signed(a[43:33]), $signed(a[32:22]), $signed(a[21:11]), $signed(a[10:0]));
+    $display("b(x) Polynomial is      %dx^16  %dx^15   %dx^14     %dx^13  %dx^12  %dx^11  %dx^10  %dx^9  %dx^8  %dx^7  %dx^6   %dx^5   %dx^4       %dx^3      %dx^2        %dx      %d    ", $signed(b[33:32]), $signed(b[31:30]), $signed(b[29:28]), $signed(b[27:26]), $signed(b[25:24]), $signed(b[23:22]), $signed(b[21:20]), $signed(b[19:18]), $signed(b[17:16]), $signed(b[15:14]), $signed(b[13:12]), $signed(b[11:10]), $signed(b[9:8]), $signed(b[7:6]), $signed(b[5:4]), $signed(b[3:2]), $signed(b[1:0]));
+    $display("a(x) * b(x) Polynomial is %dx^16 %dx^15   %dx^14     %dx^13  %dx^12  %dx^11  %dx^10  %dx^9  %dx^8  %dx^7  %dx^6   %dx^5   %dx^4       %dx^3      %dx^2        %dx      %d    ", $signed(c[186:176]), $signed(c[175:165]), $signed(c[164:154]), $signed(c[153:143]), $signed(c[142:132]), $signed(c[131:121]), $signed(c[120:110]), $signed(c[109:99]), $signed(c[98:88]), $signed(c[87:77]), $signed(c[76:66]), $signed(c[65:55]), $signed(c[54:44]), $signed(c[43:33]), $signed(c[32:22]), $signed(c[21:11]), $signed(c[10:0]));
+
+    // End simulation
+    $finish;
+end
+
+endmodule
